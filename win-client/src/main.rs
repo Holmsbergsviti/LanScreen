@@ -1,7 +1,7 @@
 //! LanScreen Windows Client
 //!
-//! Receives video stream and displays it. Sends input back to the Mac.
-//! For now: connects, receives dummy frames, and logs them.
+//! Receives compressed video stream and displays it in a window.
+//! Sends input back to the Mac server.
 
 use std::env;
 
@@ -24,34 +24,17 @@ async fn main() -> Result<()> {
     info!("LanScreen client starting...");
 
     // Connect to server
-    let mut conn = network::connect_to_server(&server_ip).await?;
-    info!(
-        "Connected — display {}x{} @ {}Hz",
-        conn.server_hello.display_width,
-        conn.server_hello.display_height,
-        conn.server_hello.refresh_rate,
-    );
+    let conn = network::connect_to_server(&server_ip).await?;
+    let width = conn.server_hello.display_width;
+    let height = conn.server_hello.display_height;
+    info!("Connected — display {width}x{height} @ {}Hz", conn.server_hello.refresh_rate);
 
-    // --- Dummy frame receiver (replace with decode+display later) ---
-    let mut connected = conn.connected.clone();
-
-    tokio::spawn(async move {
-        let mut count: u64 = 0;
-        while let Some(frame) = conn.frame_rx.recv().await {
-            count += 1;
-            if count % 30 == 0 {
-                info!(
-                    "Received frame #{} ({} bytes, ts={}µs)",
-                    frame.seq,
-                    frame.data.len(),
-                    frame.timestamp_us,
-                );
-            }
-        }
-        info!("Frame receiver ended after {count} frames");
-    });
+    // Start the display window (runs in a background thread)
+    display::start_display_loop(width, height, conn.frame_rx)?;
+    info!("Display window opened");
 
     // Wait until disconnected or Ctrl+C
+    let mut connected = conn.connected;
     tokio::select! {
         _ = async {
             while *connected.borrow() {

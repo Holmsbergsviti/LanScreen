@@ -108,6 +108,19 @@ pub fn chunk_frame(seq: u64, timestamp_us: u64, data: &[u8]) -> Vec<Vec<u8>> {
     packets
 }
 
+// ── LZ4 compression ───────────────────────────────────────────────────
+
+/// Compress raw pixel data with LZ4 for transmission.
+pub fn compress_frame(raw: &[u8]) -> Vec<u8> {
+    lz4_flex::compress_prepend_size(raw)
+}
+
+/// Decompress an LZ4-compressed frame back to raw pixels.
+pub fn decompress_frame(compressed: &[u8]) -> Result<Vec<u8>> {
+    lz4_flex::decompress_size_prepended(compressed)
+        .map_err(|e| anyhow::anyhow!("LZ4 decompress failed: {e}"))
+}
+
 /// Parse a received UDP packet back into a header and chunk data.
 pub fn parse_chunk(packet: &[u8]) -> Result<(FrameHeader, &[u8])> {
     if packet.len() < 2 {
