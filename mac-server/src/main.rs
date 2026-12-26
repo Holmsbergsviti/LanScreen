@@ -29,7 +29,7 @@ async fn main() -> Result<()> {
     info!("Client connected — starting capture");
 
     // Start the real screen capture loop (runs in a background thread)
-    capture::start_capture_loop(conn.frame_tx, 30)?;
+    capture::start_capture_loop(conn.frame_tx, 30, display_info.width, display_info.height)?;
 
     // Start the input replay loop (receives input from client, injects into macOS)
     input::start_input_loop(conn.input_rx);
