@@ -103,16 +103,36 @@ pub fn start_capture_loop(
                     // Compute stride (bytes per row) from actual buffer size
                     let stride = frame.len() / height;
 
-                    // Convert BGRA → RGB, handling stride correctly
+                    // Log first pixel bytes once to identify the format
+                    if seq == 0 && frame.len() >= 4 {
+                        info!(
+                            "First pixel bytes: [{:#04x}, {:#04x}, {:#04x}, {:#04x}] — \
+                             if alpha=0xff that byte is the alpha channel",
+                            frame[0], frame[1], frame[2], frame[3]
+                        );
+                    }
+
+                    // Detect byte order: if byte 0 is 0xFF, format is ARGB;
+                    // if byte 3 is 0xFF, format is BGRA
+                    let alpha_first = frame.len() >= 4 && frame[0] == 0xFF && frame[3] != 0xFF;
+
+                    // Convert pixel data → RGB, handling stride correctly
                     let mut rgb = Vec::with_capacity(width * height * 3);
                     for y in 0..height {
                         let row_start = y * stride;
                         for x in 0..width {
                             let offset = row_start + x * 4;
-                            // scrap gives BGRA on macOS
-                            rgb.push(frame[offset + 2]); // R
-                            rgb.push(frame[offset + 1]); // G
-                            rgb.push(frame[offset]);     // B
+                            if alpha_first {
+                                // ARGB: [A, R, G, B]
+                                rgb.push(frame[offset + 1]); // R
+                                rgb.push(frame[offset + 2]); // G
+                                rgb.push(frame[offset + 3]); // B
+                            } else {
+                                // BGRA: [B, G, R, A]
+                                rgb.push(frame[offset + 2]); // R
+                                rgb.push(frame[offset + 1]); // G
+                                rgb.push(frame[offset]);     // B
+                            }
                         }
                     }
 
