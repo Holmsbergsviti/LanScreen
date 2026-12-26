@@ -1,0 +1,3 @@
+[workspace]
+members = ["common", "mac-server", "win-client"]
+resolver = "2"
