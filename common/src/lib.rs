@@ -3,6 +3,8 @@
 //! All messages between the Mac server and Windows client use these types,
 //! serialized with bincode over TCP (control) or UDP (video frames).
 
+pub mod framing;
+
 use serde::{Deserialize, Serialize};
 
 // ── Network defaults ──────────────────────────────────────────────────
