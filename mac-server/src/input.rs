@@ -74,16 +74,27 @@ fn replay_event(event: &InputEvent) {
             }
         }
         InputEvent::MouseScroll { dx, dy } => {
-            // core-graphics 0.24 doesn't have new_scroll_event, so use
-            // CGEventCreateScrollWheelEvent via the raw CGEvent API
-            use core_graphics::event::CGEventField;
-            if let Ok(ev) = CGEvent::new(source) {
-                ev.set_type(CGEventType::ScrollWheel);
-                // kCGScrollWheelEventDeltaAxis1 = vertical
-                ev.set_integer_value_field(CGEventField::ScrollWheelEventDeltaAxis1, *dy as i64);
-                // kCGScrollWheelEventDeltaAxis2 = horizontal
-                ev.set_integer_value_field(CGEventField::ScrollWheelEventDeltaAxis2, *dx as i64);
-                ev.post(CGEventTapLocation::HID);
+            // core-graphics 0.24 lacks scroll event helpers, use raw FFI
+            extern "C" {
+                fn CGEventCreateScrollWheelEvent(
+                    source: *const std::ffi::c_void,
+                    units: u32,
+                    wheel_count: u32,
+                    wheel1: i32,
+                    wheel2: i32,
+                ) -> *mut std::ffi::c_void;
+                fn CGEventPost(tap: u32, event: *const std::ffi::c_void);
+                fn CFRelease(cf: *const std::ffi::c_void);
+            }
+            unsafe {
+                // units=0 → kCGScrollEventUnitPixel
+                let ev = CGEventCreateScrollWheelEvent(
+                    std::ptr::null(), 0, 2, *dy as i32, *dx as i32,
+                );
+                if !ev.is_null() {
+                    CGEventPost(0, ev); // tap 0 = HID
+                    CFRelease(ev);
+                }
             }
         }
         InputEvent::Key { code, pressed, .. } => {
