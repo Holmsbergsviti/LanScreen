@@ -29,7 +29,7 @@ fn replay_event(event: &InputEvent) {
     use lanscreen_common::MouseButton;
     use log::warn;
     use core_graphics::event::{
-        CGEvent, CGEventTapLocation, CGEventType, CGMouseButton, ScrollEventUnit,
+        CGEvent, CGEventTapLocation, CGEventType, CGMouseButton,
     };
     use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
     use core_graphics::geometry::CGPoint;
@@ -74,9 +74,15 @@ fn replay_event(event: &InputEvent) {
             }
         }
         InputEvent::MouseScroll { dx, dy } => {
-            if let Ok(ev) =
-                CGEvent::new_scroll_event(source, ScrollEventUnit::PIXEL, 2, *dy as i32, *dx as i32, 0)
-            {
+            // core-graphics 0.24 doesn't have new_scroll_event, so use
+            // CGEventCreateScrollWheelEvent via the raw CGEvent API
+            use core_graphics::event::CGEventField;
+            if let Ok(ev) = CGEvent::new(source) {
+                ev.set_type(CGEventType::ScrollWheel);
+                // kCGScrollWheelEventDeltaAxis1 = vertical
+                ev.set_integer_value_field(CGEventField::ScrollWheelEventDeltaAxis1, *dy as i64);
+                // kCGScrollWheelEventDeltaAxis2 = horizontal
+                ev.set_integer_value_field(CGEventField::ScrollWheelEventDeltaAxis2, *dx as i64);
                 ev.post(CGEventTapLocation::HID);
             }
         }
@@ -109,45 +115,45 @@ fn code_to_macos_keycode(code: u32) -> Option<u16> {
     // macOS virtual keycodes
     Some(match code {
         // Letters (macOS keycodes)
-        b'A' => 0x00,
-        b'S' => 0x01,
-        b'D' => 0x02,
-        b'F' => 0x03,
-        b'H' => 0x04,
-        b'G' => 0x05,
-        b'Z' => 0x06,
-        b'X' => 0x07,
-        b'C' => 0x08,
-        b'V' => 0x09,
-        b'B' => 0x0B,
-        b'Q' => 0x0C,
-        b'W' => 0x0D,
-        b'E' => 0x0E,
-        b'R' => 0x0F,
-        b'Y' => 0x10,
-        b'T' => 0x11,
-        b'O' => 0x1F,
-        b'U' => 0x20,
-        b'I' => 0x22,
-        b'P' => 0x23,
-        b'L' => 0x25,
-        b'J' => 0x26,
-        b'K' => 0x28,
-        b'N' => 0x2D,
-        b'M' => 0x2E,
+        0x41 => 0x00, // A
+        0x53 => 0x01, // S
+        0x44 => 0x02, // D
+        0x46 => 0x03, // F
+        0x48 => 0x04, // H
+        0x47 => 0x05, // G
+        0x5A => 0x06, // Z
+        0x58 => 0x07, // X
+        0x43 => 0x08, // C
+        0x56 => 0x09, // V
+        0x42 => 0x0B, // B
+        0x51 => 0x0C, // Q
+        0x57 => 0x0D, // W
+        0x45 => 0x0E, // E
+        0x52 => 0x0F, // R
+        0x59 => 0x10, // Y
+        0x54 => 0x11, // T
+        0x4F => 0x1F, // O
+        0x55 => 0x20, // U
+        0x49 => 0x22, // I
+        0x50 => 0x23, // P
+        0x4C => 0x25, // L
+        0x4A => 0x26, // J
+        0x4B => 0x28, // K
+        0x4E => 0x2D, // N
+        0x4D => 0x2E, // M
         // Numbers
-        b'1' => 0x12,
-        b'2' => 0x13,
-        b'3' => 0x14,
-        b'4' => 0x15,
-        b'5' => 0x17,
-        b'6' => 0x16,
-        b'7' => 0x1A,
-        b'8' => 0x1C,
-        b'9' => 0x19,
-        b'0' => 0x1D,
+        0x31 => 0x12, // 1
+        0x32 => 0x13, // 2
+        0x33 => 0x14, // 3
+        0x34 => 0x15, // 4
+        0x35 => 0x17, // 5
+        0x36 => 0x16, // 6
+        0x37 => 0x1A, // 7
+        0x38 => 0x1C, // 8
+        0x39 => 0x19, // 9
+        0x30 => 0x1D, // 0
         // Special
-        b' ' => 0x31,     // Space
+        0x20 => 0x31,      // Space
         0xF001 => 0x24,    // Enter/Return
         0xF002 => 0x35,    // Escape
         0xF003 => 0x33,    // Backspace/Delete
@@ -169,17 +175,17 @@ fn code_to_macos_keycode(code: u32) -> Option<u16> {
         0xF032 => 0x74,    // PageUp
         0xF033 => 0x79,    // PageDown
         // Punctuation
-        b',' => 0x2B,
-        b'.' => 0x2F,
-        b'/' => 0x2C,
-        b';' => 0x29,
-        b'\'' => 0x27,
-        b'[' => 0x21,
-        b']' => 0x1E,
-        b'\\' => 0x2A,
-        b'-' => 0x1B,
-        b'=' => 0x18,
-        b'`' => 0x32,
+        0x2C => 0x2B, // ,
+        0x2E => 0x2F, // .
+        0x2F => 0x2C, // /
+        0x3B => 0x29, // ;
+        0x27 => 0x27, // '
+        0x5B => 0x21, // [
+        0x5D => 0x1E, // ]
+        0x5C => 0x2A, // backslash
+        0x2D => 0x1B, // -
+        0x3D => 0x18, // =
+        0x60 => 0x32, // `
         // F-keys
         0xF101 => 0x7A,
         0xF102 => 0x78,
