@@ -29,9 +29,9 @@ async fn main() -> Result<()> {
     let height = conn.server_hello.display_height;
     info!("Connected — display {width}x{height} @ {}Hz", conn.server_hello.refresh_rate);
 
-    // Start the display window (runs in a background thread)
-    display::start_display_loop(width, height, conn.frame_rx)?;
-    info!("Display window opened");
+    // Start the display window with input capture (runs in a background thread)
+    display::start_display_loop(width, height, conn.frame_rx, conn.input_tx)?;
+    info!("Display window opened — input forwarding active");
 
     // Wait until disconnected or Ctrl+C
     let mut connected = conn.connected;

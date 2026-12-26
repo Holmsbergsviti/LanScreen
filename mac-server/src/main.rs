@@ -31,6 +31,10 @@ async fn main() -> Result<()> {
     // Start the real screen capture loop (runs in a background thread)
     capture::start_capture_loop(conn.frame_tx, 30)?;
 
+    // Start the input replay loop (receives input from client, injects into macOS)
+    input::start_input_loop(conn.input_rx);
+    info!("Input replay active");
+
     // Wait until client disconnects or Ctrl+C
     let mut connected = conn.connected;
     tokio::select! {
